@@ -171,6 +171,8 @@ fun SearchScreen(
      * about the results, and the switcher would just push them down.
      */
     sourceSwitcher: (@Composable () -> Unit)? = null,
+    /** Jane Mod: Lavender Daily Mix, one tap to today's mix. */
+    onDailyMix: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -310,6 +312,9 @@ fun SearchScreen(
                 results == null -> {
                     // Jane Mod: Anime Mode shortcuts, shown while the search
                     // field is still empty. Picking one runs that search.
+                    item(key = "lavender-daily-mix") {
+                        LavenderDailyMixSection(onPlay = onDailyMix)
+                    }
                     item(key = "anime-mode") {
                         AnimeModeSection(onPick = { term ->
                             onSuggestionClick(term)
@@ -421,6 +426,44 @@ fun SearchScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Jane Mod — Lavender Daily Mix.
+ *
+ * One tap starts today's mix: a station drawn from the listener's own top
+ * picks (their history and taste), rotating by date so it changes daily.
+ */
+@Composable
+private fun LavenderDailyMixSection(onPlay: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF8B6FC7), Color(0xFFC9B8E8), Color(0xFF4A2C6D)),
+                ),
+            )
+            .clickable { onPlay() }
+            .padding(18.dp),
+    ) {
+        Column {
+            Text(
+                text = "Lavender Daily Mix \uD83D\uDC9C",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Mix hari ini dari lagu dan artis yang paling sering kamu dengar \u2014 sekali ketuk langsung putar, besok berganti.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.9f),
+            )
         }
     }
 }
