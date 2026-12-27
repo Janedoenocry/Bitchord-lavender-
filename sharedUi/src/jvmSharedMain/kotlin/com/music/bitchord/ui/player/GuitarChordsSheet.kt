@@ -61,7 +61,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * for every chord in it, so Jane can learn the song on guitar while it plays.
  * Attribution is shown in the sheet, as that API asks.
  */
-private data class ChordDiagram(
+internal data class ChordDiagram(
     val name: String,
     val frets: List<Int>,
     val baseFret: Int,
