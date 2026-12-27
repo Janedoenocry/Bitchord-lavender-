@@ -1,5 +1,15 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.5 (2026-12-27)
+
+- **Chords above lyrics, different scripts**: when a chord sheet is written
+  in a different script from the synced lyrics (romaji sheet over kanji
+  lyrics), chord labels are now laid over the lyric lines in order, spread
+  across the song, instead of matching almost nothing. Tab-staff fingering
+  diagrams in a sheet are no longer mistaken for lyrics, and interlude bar
+  lines keep their chords.
+- Version bumped to `1.12-jane.5` (versionCode 53).
+
 ## 1.12-jane.4 (2026-12-27)
 
 - **Guitar Chords above the lyrics**: the Chord button in the lyrics view now
