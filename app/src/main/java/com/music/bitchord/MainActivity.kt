@@ -3818,6 +3818,28 @@ private fun BitChordApp(
                                     contentPadding = listPadding,
                                 )
                                 TAB_SEARCH -> SearchScreen(
+                                    // Jane Mod: Lavender Daily Mix — today's
+                                    // station from the listener's own top
+                                    // picks, rotating by date.
+                                    onDailyMix = {
+                                        val picks = topPicks.orEmpty().filter {
+                                            it.kind != TopPickKind.LATEST_RELEASE
+                                        }
+                                        if (picks.isEmpty()) {
+                                            Toast.makeText(
+                                                context,
+                                                "Daily Mix belum siap, dengarkan beberapa lagu dulu ya",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        } else {
+                                            val day = java.time.LocalDate.now()
+                                                .toEpochDay()
+                                            val pick = picks[
+                                                (day % picks.size).toInt()
+                                            ]
+                                            openTopPick(pick, "Lavender Daily Mix")
+                                        }
+                                    },
                                     query = query,
                                     onQueryChange = viewModel::onQueryChange,
                                     filter = filter,
