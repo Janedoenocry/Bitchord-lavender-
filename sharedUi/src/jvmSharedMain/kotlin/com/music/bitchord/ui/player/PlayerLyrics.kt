@@ -2464,19 +2464,77 @@ internal fun LyricsPanel(
                     // Jane Mod: the guitar chords for this line, written
                     // above the words the way a chord sheet writes them.
                     chordLabels[index]?.let { chordLabel ->
-                        Text(
-                            text = chordLabel,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFC9B8E8),
-                            softWrap = false,
+                        // Jane Mod: on the line being sung, its chords light
+                        // up in turn across the line's span, so she can see
+                        // when to change chord while playing along. The
+                        // sheet carries no per-chord timing, so each chord
+                        // owns an equal share of the line.
+                        val chordTokens = remember(chordLabel) {
+                            chordLabel.split(Regex("""\s+"""))
+                                .filter { it.isNotBlank() }
+                        }
+                        val lineUntil = lines.getOrNull(index + 1)?.timeMs
+                            ?.takeIf { it > line.timeMs } ?: line.endMs
+                        val litChord by remember(
+                            isActive, line.timeMs, lineUntil, chordTokens.size, clock,
+                        ) {
+                            derivedStateOf {
+                                if (!isActive || chordTokens.isEmpty()) {
+                                    -1
+                                } else {
+                                    val span = (lineUntil - line.timeMs)
+                                        .coerceAtLeast(1L)
+                                    val through = ((clock.longValue - line.timeMs)
+                                        .toFloat() / span).coerceIn(0f, 0.999f)
+                                    (through * chordTokens.size).toInt()
+                                }
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.padding(
                                 start = GLOW_ROOM,
                                 end = GLOW_ROOM,
                                 top = GLOW_ROOM,
                             ),
-                        )
+                        ) {
+                            chordTokens.forEachIndexed { chordIndex, token ->
+                                val lit by animateFloatAsState(
+                                    targetValue = if (chordIndex == litChord) {
+                                        1f
+                                    } else {
+                                        0f
+                                    },
+                                    animationSpec = tween(durationMillis = 220),
+                                    label = "chordLit",
+                                )
+                                Text(
+                                    text = token,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    softWrap = false,
+                                    color = Color(
+                                        red = 0.79f + 0.21f * lit,
+                                        green = 0.72f + 0.26f * lit,
+                                        blue = 0.91f + 0.09f * lit,
+                                        alpha = 0.55f + 0.45f * lit,
+                                    ),
+                                    modifier = Modifier
+                                        .graphicsLayer {
+                                            val grow = 1f + 0.18f * lit
+                                            scaleX = grow
+                                            scaleY = grow
+                                        }
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            Color(0xFF8B6FC7)
+                                                .copy(alpha = 0.55f * lit),
+                                        )
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
                     }
                     PanelVoice(
                         line = line,
