@@ -1076,6 +1076,7 @@ fun NowPlayingScreen(
     var showAudioOutput by remember { mutableStateOf(false) }
     var showVideoQuality by remember { mutableStateOf(false) }
     var showLyricsProviders by remember { mutableStateOf(false) }
+    var showGuitarChords by remember { mutableStateOf(false) }
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
     val openAudioOutput = rememberOutputPicker { showAudioOutput = true }
     // Listening in a party whose host has taken the controls: the transport
@@ -2050,6 +2051,14 @@ fun NowPlayingScreen(
                 onDismiss = { showAudioOutput = false },
                 onOpenPipeline = { showAudioPipeline = true },
                 onOpenCast = { showCast = true },
+            )
+        }
+        if (showGuitarChords) {
+            GuitarChordsSheet(
+                hazeState = playerHaze,
+                title = song.title,
+                artist = song.artist,
+                onDismiss = { showGuitarChords = false },
             )
         }
         if (showLyricsProviders) {
@@ -4693,6 +4702,27 @@ fun NowPlayingScreen(
                                     LyricsToggles(
                                         lyricsTranslation, lyrics, karaokeFeature, left = false,
                                         enabled = translateShown, onKaraokeTouch = { lyricsControlsTouches++ },
+                                    )
+                                }
+                            }
+                            // Jane Mod: the guitar-chord entry, floated over the
+                            // lyrics so it is there whenever Jane is reading
+                            // them. Opens the chord sheet for the playing song.
+                            if (lyricsPanelVisible && !lyricPicker.picking) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 86.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFF8B6FC7).copy(alpha = 0.92f))
+                                        .clickable { showGuitarChords = true }
+                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        text = "\uD83C\uDFB8 Chord",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
                                     )
                                 }
                             }
