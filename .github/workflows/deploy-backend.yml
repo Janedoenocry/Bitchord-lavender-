@@ -1,10 +1,23 @@
+# BitChord Lavender (Jane Mod) — versi perbaikan dari deploy-backend.yml
+# upstream.
+#
+# Kenapa upstream gagal dalam ~3 detik: job "deploy" SSH ke VM Oracle milik
+# developer asli memakai secret ORACLE_DEPLOY_KEY / ORACLE_HOST /
+# ORACLE_KNOWN_HOSTS. Di repo Jane secret itu kosong, jadi perintahnya jadi
+# ssh deploy@ (host kosong) dan langsung gagal. Job "test" hijau karena
+# memang tidak butuh secret apa pun.
+#
+# Jane tidak punya VM itu dan tidak perlu deploy backend upstream, jadi
+# workflow ini sekarang manual saja dan berhenti dengan pesan jelas kalau
+# secret-nya belum ada — tidak lagi merah di setiap push yang menyentuh
+# folder backend/.
 name: Deploy backend
 
 on:
-  push:
-    branches: [main]
-    paths: ['backend/**', '.github/workflows/deploy-backend.yml']
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-backend
@@ -26,6 +39,19 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
+      - name: Check deploy secrets exist
+        env:
+          KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
+          HOST: ${{ secrets.ORACLE_HOST }}
+          KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$HOST" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::error::Secret deploy belum ada (ORACLE_DEPLOY_KEY, ORACLE_HOST, ORACLE_KNOWN_HOSTS)."
+            echo "Workflow ini men-deploy backend ke server milik developer upstream."
+            echo "Untuk mod Lavender, workflow ini boleh diabaikan/dihapus — aplikasi tetap jalan tanpa deploy ini."
+            exit 1
+          fi
+
       - name: Deploy to the Oracle VM
         env:
           KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
@@ -35,8 +61,10 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # The key is pinned to /usr/local/sbin/bitchord-deploy on the VM.
           ssh -i ~/.ssh/deploy deploy@"$HOST"
+
+      # Catatan: health check ini menunjuk server upstream. Kalau Jane suatu
+      # hari men-deploy backend sendiri, ganti URL ini dengan server Jane.
       - name: Health check
         run: |
           for i in $(seq 1 12); do

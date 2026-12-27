@@ -1,9 +1,8 @@
 name: Update Contributors
 
+# Jane Mod: manual saja (upstream: jadwal mingguan yang commit ke main).
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 0 * * 0'
 
 permissions:
   contents: write

@@ -1,16 +1,33 @@
+# BitChord Lavender (Jane Mod) — debug APK tanpa secret upstream.
+#
+# Kenapa file ini ada: workflow bawaan upstream (android.yml) butuh keystore
+# rilis milik developer asli. Di repo Jane secret itu kosong, tapi workflow-nya
+# tetap membuat file keystore kosong, jadi build rilis selalu gagal di signing.
+# Workflow ini tidak butuh secret apa pun: APK debug ditandatangani otomatis
+# oleh Android Gradle Plugin dengan debug key.
+#
+# Hasilnya ada di tab Actions > run ini > Artifacts > bitchord-lavender-debug.
+# Install file yang namanya mengandung "universal".
 name: Build Debug APK
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-debug-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-debug:
+    name: Debug APK (Lavender)
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -19,24 +36,66 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Catatan: run Jane 27 Des 14.31 WIB membuktikan runner GitHub sudah
+      # bisa membangun APK ini (step build-nya hijau; yang gagal hanya step
+      # menyalin APK sesudahnya), jadi tidak perlu memasang SDK tambahan.
+
+      # PENTING: hanya tulis baris yang secret-nya benar-benar ada.
+      # Menulis "LISTEN_TOGETHER_SERVER=" (kosong) menimpa alamat default
+      # yang sudah ada di app/build.gradle.kts, dan menulis keystore kosong
+      # adalah penyebab workflow rilis upstream gagal. Di sini tidak ada
+      # keystore sama sekali — itu memang yang diinginkan untuk debug.
+      - name: Write local.properties (only non-empty values)
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+          ADDON_AUTH_SERVER: ${{ secrets.ADDON_AUTH_SERVER }}
+        run: |
+          : > local.properties
+          [ -n "$LASTFM_API_KEY" ] && echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> local.properties || true
+          [ -n "$LASTFM_SECRET" ] && echo "LASTFM_SECRET=$LASTFM_SECRET" >> local.properties || true
+          [ -n "$LISTEN_TOGETHER_SERVER" ] && echo "LISTEN_TOGETHER_SERVER=$LISTEN_TOGETHER_SERVER" >> local.properties || true
+          [ -n "$ADDON_AUTH_SERVER" ] && echo "ADDON_AUTH_SERVER=$ADDON_AUTH_SERVER" >> local.properties || true
+          echo "local.properties lines: $(wc -l < local.properties)"
+
+      # Opsional: kalau Jane menambahkan secret DEBUG_KEYSTORE_BASE64 miliknya
+      # sendiri, semua APK CI ditandatangani kunci yang sama sehingga bisa
+      # install menimpa APK CI sebelumnya. Tanpa secret ini pun build jalan,
+      # hanya saja tiap run kuncinya baru (mungkin perlu uninstall dulu).
+      - name: Write the debug keystore (optional)
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$DEBUG_KEYSTORE_BASE64" ] || exit 0
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK (arm64-v8a only)
-        run: ./gradlew :app:assembleProdDebug -PreactNativeArchitectures=arm64-v8a -PabiFilters=arm64-v8a
+      # :app: saja (bukan assembleDevDebug di root yang juga membangun TV).
+      # Flavor "dev" = applicationId com.dev.bitchord, jadi bisa terpasang
+      # berdampingan dengan BitChord resmi tanpa menimpa. Watch app tetap
+      # ikut terbundel ke dalam APK HP oleh app/build.gradle.kts.
+      - name: Build Lavender debug APK
+        run: ./gradlew :app:assembleDevDebug --stacktrace
 
-      - name: Keep only arm64-v8a APK
-        run: |
-          mkdir -p out_apk
-          if ls app/build/outputs/apk/**/*arm64-v8a*.apk 1> /dev/null 2>&1; then
-            cp app/build/outputs/apk/**/*arm64-v8a*.apk out_apk/
-          else
-            cp app/build/outputs/apk/**/*.apk out_apk/
-          fi
-          ls -lh out_apk/
-
-      - name: Upload Debug APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: BitChord-Lavender-arm64-Debug
-          path: out_apk/*.apk
+          name: bitchord-lavender-debug
+          path: app/build/outputs/apk/dev/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload build reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-build-reports
+          path: |
+            app/build/reports/
+            app/build/outputs/logs/
+          if-no-files-found: ignore

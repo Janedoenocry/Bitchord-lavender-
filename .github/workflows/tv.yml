@@ -1,8 +1,9 @@
+# BitChord Lavender (Jane Mod) — versi perbaikan dari tv.yml upstream.
+# Sama seperti check.yml: local.properties hanya diisi nilai yang ada, dan
+# SDK platform 37 + CMake dipasang eksplisit. Debug keystore upstream sudah
+# dijaga dengan benar (dilewati kalau secret kosong), jadi dipertahankan.
 name: TV
 
-# The Android TV app builds from the phone app's sources (see tv/README.md), so
-# a change under app/, shared/, sharedUi/ or native/ can break it as easily as
-# one under tv/.
 on:
   push:
     branches: [main]
@@ -29,6 +30,10 @@ on:
       - 'gradle.properties'
       - 'gradle/**'
       - '.github/workflows/tv.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: tv-${{ github.workflow }}-${{ github.ref }}
@@ -49,15 +54,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Write local.properties
+      - name: Write local.properties (only non-empty values)
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+          ADDON_AUTH_SERVER: ${{ secrets.ADDON_AUTH_SERVER }}
         run: |
-          echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
-          echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
-          echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
+          : > local.properties
+          [ -n "$LASTFM_API_KEY" ] && echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> local.properties || true
+          [ -n "$LASTFM_SECRET" ] && echo "LASTFM_SECRET=$LASTFM_SECRET" >> local.properties || true
+          [ -n "$LISTEN_TOGETHER_SERVER" ] && echo "LISTEN_TOGETHER_SERVER=$LISTEN_TOGETHER_SERVER" >> local.properties || true
+          [ -n "$ADDON_AUTH_SERVER" ] && echo "ADDON_AUTH_SERVER=$ADDON_AUTH_SERVER" >> local.properties || true
 
-      # The local debug key, so this APK installs over a local dev build and
-      # back. Fork PRs get no secrets; AGP then makes a throwaway key itself.
-      - name: Write the debug keystore
+      - name: Write the debug keystore (optional)
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
@@ -68,13 +78,14 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Build the TV dev APK
-        run: ./gradlew :tv:assembleDevDebug
+        run: ./gradlew :tv:assembleDevDebug --stacktrace
 
       - name: Upload the TV dev APK
         uses: actions/upload-artifact@v4
         with:
-          name: bitchord-tv-dev-debug
+          name: bitchord-lavender-tv-dev-debug
           path: tv/build/outputs/apk/dev/debug/*universal*.apk
+          if-no-files-found: error
 
       - name: Upload build reports
         if: failure()
@@ -82,3 +93,4 @@ jobs:
         with:
           name: tv-build-reports
           path: tv/build/reports/
+          if-no-files-found: ignore

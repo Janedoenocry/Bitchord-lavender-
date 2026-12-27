@@ -1,3 +1,4 @@
+# Jane Mod: daftar maintainer upstream diganti pemilik repo ini.
 name: Close issue on /close
 
 on:
@@ -12,7 +13,7 @@ jobs:
     if: >-
       !github.event.issue.pull_request &&
       startsWith(github.event.comment.body, '/close') &&
-      contains(fromJSON('["kushagrasinghx", "Galaxyyss"]'), github.event.comment.user.login)
+      contains(fromJSON('["Janedoenocry"]'), github.event.comment.user.login)
     runs-on: ubuntu-latest
     steps:
       - name: Close the issue

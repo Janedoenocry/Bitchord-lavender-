@@ -1,66 +1,125 @@
+# BitChord Lavender (Jane Mod) — versi perbaikan dari android.yml upstream
+# ("Android Release APK").
+#
+# Kenapa upstream selalu merah di repo Jane: workflow itu men-decode secret
+# KEYSTORE_BASE64 jadi bitchord-release.jks. Di repo Jane secret-nya tidak
+# ada, jadi yang tercipta file 0 byte — tapi file itu ADA, sehingga
+# app/build.gradle.kts mengira keystore tersedia dan mencoba signing dengan
+# password/alias kosong. Padahal kode Gradle-nya sendiri sudah siap membuat
+# APK unsigned kalau file keystore tidak ada sama sekali.
+#
+# Perbaikan di sini:
+# 1. Manual saja (workflow_dispatch), tidak jalan di setiap push.
+# 2. Kalau secret keystore kosong: berhenti cepat dengan pesan jelas, ATAU
+#    (kalau opsi allow_unsigned dicentang) build APK rilis unsigned tanpa
+#    membuat file keystore kosong. APK unsigned tidak bisa di-install
+#    langsung; untuk dipakai sendiri, pakai build-debug-apk.yml.
+# 3. local.properties hanya diisi nilai yang secret-nya ada.
+# 4. SDK platform 37 + CMake dipasang eksplisit.
 name: Android Release APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      allow_unsigned:
+        description: "Kalau secret keystore belum ada, tetap build APK rilis unsigned (tidak bisa di-install langsung)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   build-prod-release:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-        cache: gradle
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
 
-    - name: Setup Secrets (Keystore & local.properties)
-      run: |
-        echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
-        echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
-        echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
-        echo "ADDON_AUTH_SERVER=${{ secrets.ADDON_AUTH_SERVER }}" >> local.properties
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > bitchord-release.jks
-        {
-          echo "storeFile=bitchord-release.jks"
-          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}"
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
-        } > keystore.properties
+      - name: Install SDK platform 37 and CMake
+        run: |
+          sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37" "cmake;3.22.1"
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+      - name: Write local.properties (only non-empty values)
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+          ADDON_AUTH_SERVER: ${{ secrets.ADDON_AUTH_SERVER }}
+        run: |
+          : > local.properties
+          [ -n "$LASTFM_API_KEY" ] && echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> local.properties || true
+          [ -n "$LASTFM_SECRET" ] && echo "LASTFM_SECRET=$LASTFM_SECRET" >> local.properties || true
+          [ -n "$LISTEN_TOGETHER_SERVER" ] && echo "LISTEN_TOGETHER_SERVER=$LISTEN_TOGETHER_SERVER" >> local.properties || true
+          [ -n "$ADDON_AUTH_SERVER" ] && echo "ADDON_AUTH_SERVER=$ADDON_AUTH_SERVER" >> local.properties || true
 
-    - name: Build Signed Prod Release APK
-      run: ./gradlew assembleProdRelease
+      # Inti perbaikannya: JANGAN pernah membuat file keystore kosong.
+      - name: Set up release keystore (only if secrets exist)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            if [ "$ALLOW_UNSIGNED" = "true" ]; then
+              echo "::warning::Secret keystore belum ada — build rilis UNSIGNED. APK hasilnya tidak bisa di-install langsung."
+              rm -f bitchord-release.jks keystore.properties
+              exit 0
+            fi
+            echo "::error::Secret keystore rilis belum ada di repo ini (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)."
+            echo "Itu normal untuk fork/mod: keystore upstream tidak ikut terbawa, dan memang tidak boleh."
+            echo "Untuk APK yang bisa di-install, jalankan workflow 'Build Debug APK'."
+            echo "Atau buat keystore milik Jane sendiri, simpan sebagai secret, lalu jalankan workflow ini lagi."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > bitchord-release.jks
+          if [ ! -s bitchord-release.jks ]; then
+            echo "::error::KEYSTORE_BASE64 ter-decode jadi file kosong — periksa isi secret-nya."
+            exit 1
+          fi
+          {
+            echo "storeFile=bitchord-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
 
-    - name: Upload APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: bitchord-prod-release-signed
-        path: app/build/outputs/apk/prod/release/*.apk
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
-    # Built by the same assembleProdRelease, with the same key. The watch app
-    # only pairs with a phone app signed by the same key, so a prod watch APK
-    # for these phone builds can only come from here, never a local build.
-    - name: Upload Wear OS APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: bitchord-wear-prod-release-signed
-        path: wearos/build/outputs/apk/prod/release/*.apk
+      - name: Build Prod Release APK
+        run: ./gradlew assembleProdRelease --stacktrace
 
-    # The same assembleProdRelease builds the TV app too, with the same key, so
-    # release TV APKs come from this run instead of a local machine.
-    - name: Upload Android TV APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: bitchord-tv-prod-release-signed
-        path: tv/build/outputs/apk/prod/release/*.apk
-        if-no-files-found: error
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-lavender-prod-release
+          path: app/build/outputs/apk/prod/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload Wear OS APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-lavender-wear-prod-release
+          path: wearos/build/outputs/apk/prod/release/*.apk
+          if-no-files-found: warn
+
+      - name: Upload Android TV APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-lavender-tv-prod-release
+          path: tv/build/outputs/apk/prod/release/*.apk
+          if-no-files-found: warn

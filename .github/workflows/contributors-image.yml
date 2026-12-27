@@ -3,12 +3,11 @@ name: Contributors Image
 # Redraws the README's contributor grid. The image lives on its own
 # `contributors` branch because main only takes pull requests, so a bot
 # commit there is rejected.
+# Jane Mod: manual saja. Upstream menjalankannya di setiap push + tiap hari
+# untuk menggambar ulang grid kontributor di README upstream; di repo Jane
+# itu hanya membuat branch dan commit bot yang tidak perlu.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '0 3 * * *'
 
 permissions:
   contents: write
