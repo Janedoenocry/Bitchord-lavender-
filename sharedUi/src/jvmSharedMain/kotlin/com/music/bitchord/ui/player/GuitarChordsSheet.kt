@@ -68,7 +68,7 @@ private data class ChordDiagram(
     val barres: List<Int>,
 )
 
-private data class GuitarChordSheet(
+internal data class GuitarChordSheet(
     val song: String,
     val artist: String,
     val plainText: String,
@@ -334,7 +334,7 @@ private fun ChordDiagramView(diagram: ChordDiagram) {
     }
 }
 
-private suspend fun fetchChordSheet(title: String, artist: String): GuitarChordSheet? =
+internal suspend fun fetchChordSheet(title: String, artist: String): GuitarChordSheet? =
     withContext(Dispatchers.IO) {
         val cleanTitle = cleanSongTitle(title)
         val cleanArtist = artist.substringBefore(',').substringBefore('&').trim()
@@ -424,4 +424,116 @@ private fun getJson(url: String): JsonObject? {
     } finally {
         connection.disconnect()
     }
+}
+
+/**
+ * Jane Mod — chords above the synced lyrics.
+ *
+ * Parses a chord sheet's chord-line/lyric-line pairs and matches each lyric
+ * line to the player's synced lines, in order, so repeated choruses land on
+ * successive occurrences. Returns lyric-line index -> chord label to draw
+ * above that line. Lines that cannot be matched are simply left bare.
+ */
+internal fun chordLabelsForLyrics(
+    sheet: GuitarChordSheet,
+    lyricTexts: List<String>,
+): Map<Int, String> {
+    if (lyricTexts.isEmpty()) return emptyMap()
+    val normalizedLyrics = lyricTexts.map { normalizeLyricText(it) }
+    val labels = mutableMapOf<Int, String>()
+    var searchFrom = 0
+    var pendingChords: String? = null
+
+    val lines = sheet.plainText.lines()
+    var i = 0
+    while (i < lines.size) {
+        val line = lines[i]
+        if (!isChordLine(line, sheet.chords)) {
+            i++
+            continue
+        }
+        val chordLabel = line.trim().replace(Regex("""\s+"""), "   ")
+        // The lyric this chord line belongs to is the next sung line; a
+        // chord line with no lyric under it (an intro) is held over and
+        // shown above the next matched line instead of being dropped.
+        var j = i + 1
+        while (j < lines.size && lines[j].isBlank()) j++
+        val next = lines.getOrNull(j)
+        if (next == null || isChordLine(next, sheet.chords) || isSectionHeader(next)) {
+            pendingChords = listOfNotNull(pendingChords, chordLabel).joinToString("   ")
+            i++
+            continue
+        }
+        val target = normalizeLyricText(next)
+        val match = findLyricMatch(normalizedLyrics, target, searchFrom)
+            ?: findLyricMatch(normalizedLyrics, target, 0)
+        if (match != null) {
+            val label = listOfNotNull(pendingChords, chordLabel).joinToString("   ")
+            labels[match] = listOfNotNull(labels[match], label).joinToString("   ")
+            searchFrom = match + 1
+            pendingChords = null
+        }
+        i = j + 1
+    }
+    return labels
+}
+
+private fun normalizeLyricText(text: String): String =
+    text.lowercase()
+        .replace(Regex("""[^a-z0-9 ]"""), " ")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+
+private fun findLyricMatch(
+    normalizedLyrics: List<String>,
+    target: String,
+    from: Int,
+): Int? {
+    if (target.isBlank()) return null
+    for (index in from until normalizedLyrics.size) {
+        val candidate = normalizedLyrics[index]
+        if (candidate.isBlank()) continue
+        if (candidate == target || candidate.contains(target) || target.contains(candidate)) {
+            return index
+        }
+    }
+    // Loose match: most of the words in common, for lines the two sources
+    // punctuate or romanize slightly differently.
+    val targetWords = target.split(' ').filter { it.length > 2 }.toSet()
+    if (targetWords.size < 3) return null
+    var best: Int? = null
+    var bestScore = 0.0
+    for (index in from until normalizedLyrics.size) {
+        val words = normalizedLyrics[index].split(' ').filter { it.length > 2 }.toSet()
+        if (words.isEmpty()) continue
+        val score = targetWords.intersect(words).size.toDouble() /
+            maxOf(targetWords.size, words.size)
+        if (score > bestScore) {
+            bestScore = score
+            best = index
+        }
+    }
+    return best?.takeIf { bestScore >= 0.6 }
+}
+
+private fun isSectionHeader(line: String): Boolean {
+    val trimmed = line.trim()
+    return trimmed.startsWith("[") && trimmed.endsWith("]")
+}
+
+private fun isChordLine(line: String, knownChords: List<String>): Boolean {
+    val tokens = line.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
+    if (tokens.isEmpty()) return false
+    val chordPattern = Regex(
+        """^[A-G](?:#|b)?(?:maj|min|m|dim|aug|sus|add)?[0-9]*(?:/[A-G](?:#|b)?)?$""",
+    )
+    var chordTokens = 0
+    for (token in tokens) {
+        when {
+            token in knownChords || chordPattern.matches(token) -> chordTokens++
+            token in setOf("|", "-", "/", "x2", "x3", "x4", "(x2)", "(x3)", "(x4)") -> Unit
+            else -> return false
+        }
+    }
+    return chordTokens > 0
 }

@@ -1833,6 +1833,8 @@ internal fun LyricsPanel(
      * to clear the deep fade it lays over the panel's top.
      */
     focusTop: Dp? = null,
+    /** Jane Mod: guitar-chord label drawn above a lyric line, by line index. */
+    chordLabels: Map<Int, String> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val panelPlaying = isPlaying && active
@@ -2459,6 +2461,23 @@ internal fun LyricsPanel(
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column(modifier = shape) {
+                    // Jane Mod: the guitar chords for this line, written
+                    // above the words the way a chord sheet writes them.
+                    chordLabels[index]?.let { chordLabel ->
+                        Text(
+                            text = chordLabel,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFC9B8E8),
+                            softWrap = false,
+                            modifier = Modifier.padding(
+                                start = GLOW_ROOM,
+                                end = GLOW_ROOM,
+                                top = GLOW_ROOM,
+                            ),
+                        )
+                    }
                     PanelVoice(
                         line = line,
                         clock = clock,

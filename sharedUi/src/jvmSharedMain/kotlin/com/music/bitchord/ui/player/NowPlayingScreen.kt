@@ -1077,6 +1077,17 @@ fun NowPlayingScreen(
     var showVideoQuality by remember { mutableStateOf(false) }
     var showLyricsProviders by remember { mutableStateOf(false) }
     var showGuitarChords by remember { mutableStateOf(false) }
+    // Jane Mod: chords written above the synced lyric lines.
+    var chordLabels by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var chordModeOn by remember { mutableStateOf(false) }
+    var chordLoading by remember { mutableStateOf(false) }
+    var chordMessage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(song.videoId) {
+        chordLabels = emptyMap()
+        chordModeOn = false
+        chordLoading = false
+        chordMessage = null
+    }
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
     val openAudioOutput = rememberOutputPicker { showAudioOutput = true }
     // Listening in a party whose host has taken the controls: the transport
@@ -4648,6 +4659,7 @@ fun NowPlayingScreen(
                                         looking = !lyricsUnavailable,
                                         isPlaying = isPlaying && position.advancing,
                                         active = lyricsPanelVisible,
+                                        chordLabels = chordLabels,
                                         onSeekToLine = seekToLyric,
                                         controlsOpen = lyricsControlsOpen,
                                         onRevealControls = { lyricsControlsOpen = true },
@@ -4705,25 +4717,122 @@ fun NowPlayingScreen(
                                     )
                                 }
                             }
-                            // Jane Mod: the guitar-chord entry, floated over the
-                            // lyrics so it is there whenever Jane is reading
-                            // them. Opens the chord sheet for the playing song.
+                            // Jane Mod: guitar chords written above the
+                            // lyric lines themselves, toggled from here so
+                            // the words stay on screen while Jane plays
+                            // along. The diagram sheet stays one tap away
+                            // once chords are on.
                             if (lyricsPanelVisible && !lyricPicker.picking) {
-                                Box(
+                                Column(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
-                                        .padding(bottom = 86.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Color(0xFF8B6FC7).copy(alpha = 0.92f))
-                                        .clickable { showGuitarChords = true }
-                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                        .padding(bottom = 86.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    Text(
-                                        text = "\uD83C\uDFB8 Chord",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                    )
+                                    chordMessage?.let { message ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(Color.Black.copy(alpha = 0.55f))
+                                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                                        ) {
+                                            Text(
+                                                text = message,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Color.White.copy(alpha = 0.9f),
+                                            )
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                    Row {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(
+                                                    Color(0xFF8B6FC7).copy(
+                                                        alpha = if (chordModeOn) 0.98f else 0.85f,
+                                                    ),
+                                                )
+                                                .clickable(enabled = !chordLoading) {
+                                                    if (chordModeOn) {
+                                                        chordModeOn = false
+                                                        chordLabels = emptyMap()
+                                                        chordMessage = null
+                                                    } else {
+                                                        val lyricTexts = lyrics.orEmpty()
+                                                            .map { it.text }
+                                                        if (lyricTexts.isEmpty()) {
+                                                            chordMessage =
+                                                                "Tunggu liriknya muncul dulu ya"
+                                                        } else {
+                                                            chordLoading = true
+                                                            chordMessage = null
+                                                            shareScope.launch {
+                                                                val sheet = try {
+                                                                    fetchChordSheet(
+                                                                        song.title,
+                                                                        song.artist,
+                                                                    )
+                                                                } catch (e: Exception) {
+                                                                    null
+                                                                }
+                                                                chordLoading = false
+                                                                if (sheet == null) {
+                                                                    chordMessage =
+                                                                        "Chord lagu ini belum ketemu"
+                                                                } else {
+                                                                    val labels =
+                                                                        chordLabelsForLyrics(
+                                                                            sheet,
+                                                                            lyricTexts,
+                                                                        )
+                                                                    if (labels.isEmpty()) {
+                                                                        // Found a sheet but
+                                                                        // could not line it
+                                                                        // up with these
+                                                                        // lyrics: show the
+                                                                        // sheet itself.
+                                                                        showGuitarChords = true
+                                                                    } else {
+                                                                        chordLabels = labels
+                                                                        chordModeOn = true
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                .padding(horizontal = 18.dp, vertical = 10.dp),
+                                        ) {
+                                            Text(
+                                                text = when {
+                                                    chordLoading -> "\uD83C\uDFB8 Mencari chord\u2026"
+                                                    chordModeOn -> "\uD83C\uDFB8 Chord: Nyala"
+                                                    else -> "\uD83C\uDFB8 Chord di atas lirik"
+                                                },
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                            )
+                                        }
+                                        if (chordModeOn) {
+                                            Spacer(Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(Color.Black.copy(alpha = 0.45f))
+                                                    .clickable { showGuitarChords = true }
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            ) {
+                                                Text(
+                                                    text = "Diagram jari",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             // The bar arrives and leaves without a transition of its own:
