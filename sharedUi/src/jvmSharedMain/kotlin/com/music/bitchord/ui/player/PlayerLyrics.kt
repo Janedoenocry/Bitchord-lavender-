@@ -1835,6 +1835,7 @@ internal fun LyricsPanel(
     focusTop: Dp? = null,
     /** Jane Mod: guitar-chord label drawn above a lyric line, by line index. */
     chordLabels: Map<Int, String> = emptyMap(),
+    chordStarts: Map<Int, List<Float>> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val panelPlaying = isPlaying && active
@@ -2465,18 +2466,48 @@ internal fun LyricsPanel(
                     // above the words the way a chord sheet writes them.
                     chordLabels[index]?.let { chordLabel ->
                         // Jane Mod: on the line being sung, its chords light
-                        // up in turn across the line's span, so she can see
-                        // when to change chord while playing along. The
-                        // sheet carries no per-chord timing, so each chord
-                        // owns an equal share of the line.
+                        // up where the song changes them. Each chord's start
+                        // comes from the column it is written at over the
+                        // sheet's lyric; on a word-synced line that column
+                        // is mapped through the words' own timings, so the
+                        // light lands on the word the chord belongs to.
                         val chordTokens = remember(chordLabel) {
                             chordLabel.split(Regex("""\s+"""))
                                 .filter { it.isNotBlank() }
                         }
                         val lineUntil = lines.getOrNull(index + 1)?.timeMs
                             ?.takeIf { it > line.timeMs } ?: line.endMs
+                        val tokenStarts = remember(
+                            chordLabel, chordStarts[index], line, lineUntil,
+                        ) {
+                            val raw = chordStarts[index].orEmpty()
+                            val span = (lineUntil - line.timeMs).coerceAtLeast(1L)
+                            chordTokens.indices.map { tokenIndex ->
+                                val fraction = raw.getOrNull(tokenIndex)
+                                    ?: (tokenIndex.toFloat() /
+                                        maxOf(1, chordTokens.size))
+                                if (line.words.isEmpty()) {
+                                    fraction
+                                } else {
+                                    val charTarget =
+                                        fraction * maxOf(1, line.text.length)
+                                    val wordIndex = line.wordSpans
+                                        .indexOfLast { it.first <= charTarget }
+                                        .coerceAtLeast(0)
+                                    val word = line.words[wordIndex]
+                                    val wordSpan = line.wordSpans[wordIndex]
+                                    val within = ((charTarget - wordSpan.first) /
+                                        maxOf(1, wordSpan.last - wordSpan.first + 1))
+                                        .coerceIn(0f, 1f)
+                                    val atMs = word.startMs +
+                                        (word.endMs - word.startMs) * within
+                                    ((atMs - line.timeMs) / span)
+                                        .coerceIn(0f, 0.99f)
+                                }
+                            }
+                        }
                         val litChord by remember(
-                            isActive, line.timeMs, lineUntil, chordTokens.size, clock,
+                            isActive, line.timeMs, lineUntil, tokenStarts, clock,
                         ) {
                             derivedStateOf {
                                 if (!isActive || chordTokens.isEmpty()) {
@@ -2486,7 +2517,8 @@ internal fun LyricsPanel(
                                         .coerceAtLeast(1L)
                                     val through = ((clock.longValue - line.timeMs)
                                         .toFloat() / span).coerceIn(0f, 0.999f)
-                                    (through * chordTokens.size).toInt()
+                                    tokenStarts.indexOfLast { through >= it }
+                                        .coerceAtLeast(0)
                                 }
                             }
                         }

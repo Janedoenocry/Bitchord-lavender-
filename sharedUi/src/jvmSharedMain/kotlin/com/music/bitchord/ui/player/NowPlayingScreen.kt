@@ -1079,11 +1079,13 @@ fun NowPlayingScreen(
     var showGuitarChords by remember { mutableStateOf(false) }
     // Jane Mod: chords written above the synced lyric lines.
     var chordLabels by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var chordStarts by remember { mutableStateOf<Map<Int, List<Float>>>(emptyMap()) }
     var chordModeOn by remember { mutableStateOf(false) }
     var chordLoading by remember { mutableStateOf(false) }
     var chordMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(song.videoId) {
         chordLabels = emptyMap()
+        chordStarts = emptyMap()
         chordModeOn = false
         chordLoading = false
         chordMessage = null
@@ -4660,6 +4662,7 @@ fun NowPlayingScreen(
                                         isPlaying = isPlaying && position.advancing,
                                         active = lyricsPanelVisible,
                                         chordLabels = chordLabels,
+                                        chordStarts = chordStarts,
                                         onSeekToLine = seekToLyric,
                                         controlsOpen = lyricsControlsOpen,
                                         onRevealControls = { lyricsControlsOpen = true },
@@ -4757,6 +4760,7 @@ fun NowPlayingScreen(
                                                     if (chordModeOn) {
                                                         chordModeOn = false
                                                         chordLabels = emptyMap()
+                                                        chordStarts = emptyMap()
                                                         chordMessage = null
                                                     } else {
                                                         val lyricTexts = lyrics.orEmpty()
@@ -4781,8 +4785,8 @@ fun NowPlayingScreen(
                                                                     chordMessage =
                                                                         "Chord lagu ini belum ketemu"
                                                                 } else {
-                                                                    val labels =
-                                                                        chordLabelsForLyrics(
+                                                                    val (labels, labelStarts) =
+                                                                        chordDataForLyrics(
                                                                             sheet,
                                                                             lyricTexts,
                                                                         )
@@ -4795,6 +4799,7 @@ fun NowPlayingScreen(
                                                                         showGuitarChords = true
                                                                     } else {
                                                                         chordLabels = labels
+                                                                        chordStarts = labelStarts
                                                                         chordModeOn = true
                                                                     }
                                                                 }

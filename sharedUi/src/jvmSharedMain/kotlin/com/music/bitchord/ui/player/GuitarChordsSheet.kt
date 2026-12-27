@@ -432,19 +432,27 @@ private fun getJson(url: String): JsonObject? {
  * Parses a chord sheet's chord-line/lyric-line pairs and matches each lyric
  * line to the player's synced lines, in order, so repeated choruses land on
  * successive occurrences. Returns lyric-line index -> chord label to draw
- * above that line. Lines that cannot be matched are simply left bare.
+ * above that line, plus each chord's start as a fraction of its line, taken
+ * from the column the chord is written at over the sheet's lyric — so the
+ * highlight changes chord where the song does, not in equal slices. Lines
+ * that cannot be matched are simply left bare.
  */
-internal fun chordLabelsForLyrics(
+internal fun chordDataForLyrics(
     sheet: GuitarChordSheet,
     lyricTexts: List<String>,
-): Map<Int, String> {
-    if (lyricTexts.isEmpty()) return emptyMap()
+): Pair<Map<Int, String>, Map<Int, List<Float>>> {
+    if (lyricTexts.isEmpty()) return emptyMap<Int, String>() to emptyMap()
     val normalizedLyrics = lyricTexts.map { normalizeLyricText(it) }
     val labels = mutableMapOf<Int, String>()
+    val starts = mutableMapOf<Int, List<Float>>()
     // Every chord label in sheet order, for the order-based fallback below.
-    val orderedLabels = mutableListOf<String>()
+    val ordered = mutableListOf<Pair<String, List<Float>>>()
     var searchFrom = 0
     var pendingChords: String? = null
+    var pendingCount = 0
+
+    fun tokensOf(line: String): List<Pair<String, Int>> =
+        Regex("""\S+""").findAll(line).map { it.value to it.range.first }.toList()
 
     val lines = sheet.plainText.lines()
     var i = 0
@@ -456,6 +464,7 @@ internal fun chordLabelsForLyrics(
             val barChords = line.replace("|", " ").trim()
                 .replace(Regex("""\s+"""), "   ")
             if (barChords.isNotBlank()) {
+                pendingCount += barChords.split(Regex("""\s+""")).size
                 pendingChords =
                     listOfNotNull(pendingChords, barChords).joinToString("   ")
             }
@@ -480,19 +489,29 @@ internal fun chordLabelsForLyrics(
             continue
         }
         if (next == null || isChordLine(next, sheet.chords) || isSectionHeader(next)) {
+            pendingCount += tokensOf(line).size
             pendingChords = listOfNotNull(pendingChords, chordLabel).joinToString("   ")
             i++
             continue
         }
         val label = listOfNotNull(pendingChords, chordLabel).joinToString("   ")
-        orderedLabels += label
+        val lyricLength = maxOf(1, next.trimEnd().length)
+        var lastStart = 0f
+        val labelStarts = List(pendingCount) { 0f } + tokensOf(line).map { (_, column) ->
+            val fraction = (column.toFloat() / lyricLength).coerceIn(0f, 0.95f)
+            lastStart = maxOf(lastStart, fraction)
+            lastStart
+        }
+        ordered += label to labelStarts
         val target = normalizeLyricText(next)
         val match = findLyricMatch(normalizedLyrics, target, searchFrom)
             ?: findLyricMatch(normalizedLyrics, target, 0)
         if (match != null) {
             labels[match] = listOfNotNull(labels[match], label).joinToString("   ")
+            starts[match] = (starts[match].orEmpty() + labelStarts)
             searchFrom = match + 1
             pendingChords = null
+            pendingCount = 0
         }
         i = j + 1
     }
@@ -500,20 +519,22 @@ internal fun chordLabelsForLyrics(
     // — a romaji chord sheet over kanji lyrics, say — almost no line matches
     // by text. The song's shape is the same either way, so lay the chord
     // labels over the lyric lines in order, spread evenly across the song.
-    if (labels.size < lyricTexts.size * 0.3 && orderedLabels.size >= 4) {
+    if (labels.size < lyricTexts.size * 0.3 && ordered.size >= 4) {
         val spread = mutableMapOf<Int, String>()
-        orderedLabels.forEachIndexed { index, label ->
-            val target = if (orderedLabels.size == 1) {
+        val spreadStarts = mutableMapOf<Int, List<Float>>()
+        ordered.forEachIndexed { index, (label, labelStarts) ->
+            val target = if (ordered.size == 1) {
                 0
             } else {
                 (index.toDouble() * (lyricTexts.size - 1) /
-                    (orderedLabels.size - 1)).toInt()
+                    (ordered.size - 1)).toInt()
             }
             spread[target] = listOfNotNull(spread[target], label).joinToString("   ")
+            spreadStarts[target] = spreadStarts[target].orEmpty() + labelStarts
         }
-        if (spread.size > labels.size) return spread
+        if (spread.size > labels.size) return spread to spreadStarts
     }
-    return labels
+    return labels to starts
 }
 
 private fun isTabLine(line: String): Boolean =
