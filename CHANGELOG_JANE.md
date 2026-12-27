@@ -1,5 +1,13 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.4 (2026-12-27)
+
+- **Guitar Chords above the lyrics**: the Chord button in the lyrics view now
+  toggles chord labels written above each synced lyric line, so the words
+  stay visible while playing along. The fingering diagrams and full chord
+  sheet moved behind a "Diagram jari" button shown while chords are on.
+- Version bumped to `1.12-jane.4` (versionCode 52).
+
 ## 1.12-jane.3 (2026-12-27)
 
 - **New feature: Guitar Chords** (lyrics view). A lavender "Chord" button
