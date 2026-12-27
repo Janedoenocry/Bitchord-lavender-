@@ -1,5 +1,14 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.6 (2026-12-27)
+
+- **Chords light up in turn**: on the lyric line being sung, its chords now
+  light up one by one across the line's span — brighter, slightly larger,
+  on a lavender pill — so the next chord change is visible while playing
+  along. Each chord owns an equal share of the line, since chord sheets
+  carry no per-chord timing.
+- Version bumped to `1.12-jane.6` (versionCode 54).
+
 ## 1.12-jane.5 (2026-12-27)
 
 - **Chords above lyrics, different scripts**: when a chord sheet is written
