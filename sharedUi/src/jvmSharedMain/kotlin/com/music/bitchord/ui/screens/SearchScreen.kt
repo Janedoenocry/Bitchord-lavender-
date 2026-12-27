@@ -64,7 +64,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.BrowseItem
@@ -305,19 +307,29 @@ fun SearchScreen(
                         )
                     }
                 }
-                results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
-                } else {
-                    recentSearches(
-                        history = history,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        onClick = onHistoryClick,
-                        onSongLongPress = onSongLongPress,
-                        onRemove = onHistoryRemove,
-                        onClear = onHistoryClear,
-                        onSongSwipe = onSongSwipe,
-                    )
+                results == null -> {
+                    // Jane Mod: Anime Mode shortcuts, shown while the search
+                    // field is still empty. Picking one runs that search.
+                    item(key = "anime-mode") {
+                        AnimeModeSection(onPick = { term ->
+                            onSuggestionClick(term)
+                            focusManager.clearFocus()
+                        })
+                    }
+                    if (history.isEmpty()) {
+                        item { MessageState(stringResource(Res.string.search_empty)) }
+                    } else {
+                        recentSearches(
+                            history = history,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onClick = onHistoryClick,
+                            onSongLongPress = onSongLongPress,
+                            onRemove = onHistoryRemove,
+                            onClear = onHistoryClear,
+                            onSongSwipe = onSongSwipe,
+                        )
+                    }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item { MessageState(results.message) }
@@ -408,6 +420,89 @@ fun SearchScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Jane Mod — Anime Mode.
+ *
+ * A lavender shortcut panel on the empty Search tab: one tap runs a curated
+ * anime-music search (openings, endings, soundtracks, anison) instead of
+ * making Jane type the same queries over and over.
+ */
+@Composable
+private fun AnimeModeSection(onPick: (String) -> Unit) {
+    val picks = listOf(
+        Triple("Opening Anime", "OP full version", "anime opening full version"),
+        Triple("Ending Anime", "ED full version", "anime ending full version"),
+        Triple("Soundtrack", "OST anime", "anime original soundtrack"),
+        Triple("Anison", "Lagu anime populer", "anison anime song"),
+        Triple("Bleach", "OP & OST Bleach", "Bleach anime opening soundtrack"),
+        Triple("Anime Lo-fi", "Buat santai & belajar", "anime lofi music"),
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF4A2C6D), Color(0xFF8B6FC7), Color(0xFFC9B8E8)),
+                ),
+            )
+            .padding(18.dp),
+    ) {
+        Column {
+            Text(
+                text = "Anime Mode \uD83E\uDEBB",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Pintasan opening, ending, dan soundtrack anime \u2014 sekali ketuk langsung dicarikan.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+            Spacer(Modifier.height(14.dp))
+            picks.chunked(2).forEach { rowPicks ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowPicks.forEach { (label, subtitle, query) ->
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.18f))
+                                .clickable { onPick(query) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.75f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (rowPicks.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
