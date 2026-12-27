@@ -1,5 +1,16 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.7 (2026-12-28)
+
+- **Chord timing follows the song**: each chord's start now comes from the
+  column it is written at over the sheet's lyric, mapped through the
+  word-synced lyric timings where available, so the highlight changes chord
+  where the song does instead of in equal slices.
+- **Lavender Daily Mix**: a panel on the empty Search tab; one tap starts
+  today's station drawn from your own top picks (history and taste),
+  rotating by date.
+- Version bumped to `1.12-jane.7` (versionCode 55).
+
 ## 1.12-jane.6 (2026-12-27)
 
 - **Chords light up in turn**: on the lyric line being sung, its chords now
