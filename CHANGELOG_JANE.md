@@ -1,0 +1,27 @@
+# BitChord Lavender — Jane Mod changelog
+
+## 1.12-jane.1 (2026-12-27)
+
+First Lavender Mod release, based on upstream BitChord 1.12.
+
+- **New feature: Lavender Aura** (Settings → Appearance). Four levels —
+  Off / Soft / Bloom / Deep (Mati / Lembut / Mekar / Pekat) — tinting the
+  whole app lavender in both dark and light mode. Bloom is the default and
+  the choice is remembered across launches. The lock-screen player follows
+  the same aura.
+- **Lavender identity**: app renamed to **BitChord Lavender**, launcher icon
+  gradient changed from red to lavender, Android Auto accent and window
+  background follow the lavender palette.
+- **Modder credit**: Settings footer and TV About now credit **Jane** as the
+  modder; `MAINTAINERS.md` lists Jane as this fork's maintainer.
+- **Updater disabled**: the upstream GitHub release check is off so an
+  official build never overwrites this mod. Updates come from Jane.
+- Version bumped to `1.12-jane.1` (versionCode 49).
+
+### Licence / attribution
+
+BitChord Lavender is a modified version of upstream
+[BitChord](https://github.com/TeamBitChord/BitChord), modified by Jane on
+2026-12-27, and is free software under the GNU GPL v3.0 — see `LICENSE`.
+Original copyright notices are preserved. If you redistribute this mod (APK
+included), you must also provide the corresponding source under the GPL.
