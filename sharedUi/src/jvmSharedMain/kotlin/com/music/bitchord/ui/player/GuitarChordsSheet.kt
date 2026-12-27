@@ -441,6 +441,8 @@ internal fun chordLabelsForLyrics(
     if (lyricTexts.isEmpty()) return emptyMap()
     val normalizedLyrics = lyricTexts.map { normalizeLyricText(it) }
     val labels = mutableMapOf<Int, String>()
+    // Every chord label in sheet order, for the order-based fallback below.
+    val orderedLabels = mutableListOf<String>()
     var searchFrom = 0
     var pendingChords: String? = null
 
@@ -448,6 +450,18 @@ internal fun chordLabelsForLyrics(
     var i = 0
     while (i < lines.size) {
         val line = lines[i]
+        // A bar line from an interlude ("|F#m  |Dmaj7  |") carries chords
+        // with no lyric under them; hold them for the next sung line.
+        if (isBarLine(line)) {
+            val barChords = line.replace("|", " ").trim()
+                .replace(Regex("""\s+"""), "   ")
+            if (barChords.isNotBlank()) {
+                pendingChords =
+                    listOfNotNull(pendingChords, barChords).joinToString("   ")
+            }
+            i++
+            continue
+        }
         if (!isChordLine(line, sheet.chords)) {
             i++
             continue
@@ -459,23 +473,55 @@ internal fun chordLabelsForLyrics(
         var j = i + 1
         while (j < lines.size && lines[j].isBlank()) j++
         val next = lines.getOrNull(j)
+        if (next != null && isTabLine(next)) {
+            // A fingering diagram printed as tab staff, not a lyric: the
+            // chord names above it are a legend, not a progression.
+            i = j + 1
+            continue
+        }
         if (next == null || isChordLine(next, sheet.chords) || isSectionHeader(next)) {
             pendingChords = listOfNotNull(pendingChords, chordLabel).joinToString("   ")
             i++
             continue
         }
+        val label = listOfNotNull(pendingChords, chordLabel).joinToString("   ")
+        orderedLabels += label
         val target = normalizeLyricText(next)
         val match = findLyricMatch(normalizedLyrics, target, searchFrom)
             ?: findLyricMatch(normalizedLyrics, target, 0)
         if (match != null) {
-            val label = listOfNotNull(pendingChords, chordLabel).joinToString("   ")
             labels[match] = listOfNotNull(labels[match], label).joinToString("   ")
             searchFrom = match + 1
             pendingChords = null
         }
         i = j + 1
     }
+    // When the sheet and the synced lyrics are written in different scripts
+    // — a romaji chord sheet over kanji lyrics, say — almost no line matches
+    // by text. The song's shape is the same either way, so lay the chord
+    // labels over the lyric lines in order, spread evenly across the song.
+    if (labels.size < lyricTexts.size * 0.3 && orderedLabels.size >= 4) {
+        val spread = mutableMapOf<Int, String>()
+        orderedLabels.forEachIndexed { index, label ->
+            val target = if (orderedLabels.size == 1) {
+                0
+            } else {
+                (index.toDouble() * (lyricTexts.size - 1) /
+                    (orderedLabels.size - 1)).toInt()
+            }
+            spread[target] = listOfNotNull(spread[target], label).joinToString("   ")
+        }
+        if (spread.size > labels.size) return spread
+    }
     return labels
+}
+
+private fun isTabLine(line: String): Boolean =
+    Regex("""^[eBGDAE]\|""").containsMatchIn(line.trim())
+
+private fun isBarLine(line: String): Boolean {
+    val trimmed = line.trim()
+    return trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.length > 2
 }
 
 private fun normalizeLyricText(text: String): String =
