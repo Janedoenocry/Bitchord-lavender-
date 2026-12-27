@@ -1,5 +1,12 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.2 (2026-12-27)
+
+- **New feature: Anime Mode** (Search tab). A lavender shortcut panel with
+  one-tap curated searches for anime openings, endings, soundtracks,
+  anison, Bleach OP/OST, and anime lo-fi.
+- Version bumped to `1.12-jane.2` (versionCode 50).
+
 ## 1.12-jane.1 (2026-12-27)
 
 First Lavender Mod release, based on upstream BitChord 1.12.
