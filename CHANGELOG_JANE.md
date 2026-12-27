@@ -1,5 +1,13 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.3 (2026-12-27)
+
+- **New feature: Guitar Chords** (lyrics view). A lavender "Chord" button
+  floats over the lyrics; it looks the playing song up on Free Chord Book
+  (free-chords.com) and shows the chords used, a fingering diagram for each
+  chord, and the full chord sheet over the lyrics, for learning on guitar.
+- Version bumped to `1.12-jane.3` (versionCode 51).
+
 ## 1.12-jane.2 (2026-12-27)
 
 - **New feature: Anime Mode** (Search tab). A lavender shortcut panel with
