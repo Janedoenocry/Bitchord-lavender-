@@ -1,5 +1,12 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.9 (2026-12-28)
+
+- **Transpose chord**: while chords are shown above the lyrics, - / + buttons
+  shift every chord by semitones (tap the middle pill to reset), for sheets
+  written in a different key or for a capo than the recording.
+- Version bumped to `1.12-jane.9` (versionCode 57).
+
 ## 1.12-jane.8 (2026-12-28)
 
 - **Chords placed by the song's clock**: when a chord sheet's script differs
