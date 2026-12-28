@@ -1,5 +1,12 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.10 (2026-12-28)
+
+- **Update without uninstall, for real**: the debug signing config now uses
+  Jane's keystore explicitly in CI (instead of relying on the runner's
+  ~/.android), and the workflow verifies the APK signer's fingerprint.
+- Version bumped to `1.12-jane.10` (versionCode 58).
+
 ## 1.12-jane.9 (2026-12-28)
 
 - **Transpose chord**: while chords are shown above the lyrics, - / + buttons
