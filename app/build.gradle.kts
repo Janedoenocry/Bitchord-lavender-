@@ -154,6 +154,26 @@ android {
     }
 
     signingConfigs {
+        // Jane Mod: CI passes Jane's own debug keystore explicitly, so every
+        // APK is signed with the same key and updates install in place.
+        // Without the env var (local builds) AGP's default debug key is used.
+        getByName("debug") {
+            val janeKeystore = System.getenv("JANE_DEBUG_KEYSTORE")
+                ?.let { java.io.File(it) }
+            if (janeKeystore != null && janeKeystore.exists()) {
+                storeFile = janeKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            } else if (System.getenv("CI") == "true") {
+                // Never silently fall back to a random runner debug key in CI:
+                // that produces a green build whose APK cannot update in place.
+                throw GradleException(
+                    "JANE_DEBUG_KEYSTORE tidak ada di CI — APK debug harus " +
+                        "ditandatangani kunci Jane, bukan kunci bawaan runner."
+                )
+            }
+        }
         // Both halves have to be there, not just the properties file: it *names*
         // the keystore rather than containing it, and both are gitignored
         // separately, so a checkout can easily end up with the one and not the
