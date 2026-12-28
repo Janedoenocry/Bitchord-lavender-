@@ -1,5 +1,13 @@
 # BitChord Lavender — Jane Mod changelog
 
+## 1.12-jane.8 (2026-12-28)
+
+- **Chords placed by the song's clock**: when a chord sheet's script differs
+  from the synced lyrics, labels are now spread by lyric timestamps instead
+  of line count, and chord starts within a line are kept in order — the
+  highlight no longer jumps at random against the music.
+- Version bumped to `1.12-jane.8` (versionCode 56).
+
 ## 1.12-jane.7 (2026-12-28)
 
 - **Chord timing follows the song**: each chord's start now comes from the
