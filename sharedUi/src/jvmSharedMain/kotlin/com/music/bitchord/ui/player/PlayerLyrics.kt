@@ -2504,7 +2504,7 @@ internal fun LyricsPanel(
                                     ((atMs - line.timeMs) / span)
                                         .coerceIn(0f, 0.99f)
                                 }
-                            }
+                            }.sorted()
                         }
                         val litChord by remember(
                             isActive, line.timeMs, lineUntil, tokenStarts, clock,

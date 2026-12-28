@@ -440,6 +440,7 @@ private fun getJson(url: String): JsonObject? {
 internal fun chordDataForLyrics(
     sheet: GuitarChordSheet,
     lyricTexts: List<String>,
+    lyricTimesMs: List<Long> = emptyList(),
 ): Pair<Map<Int, String>, Map<Int, List<Float>>> {
     if (lyricTexts.isEmpty()) return emptyMap<Int, String>() to emptyMap()
     val normalizedLyrics = lyricTexts.map { normalizeLyricText(it) }
@@ -508,7 +509,7 @@ internal fun chordDataForLyrics(
             ?: findLyricMatch(normalizedLyrics, target, 0)
         if (match != null) {
             labels[match] = listOfNotNull(labels[match], label).joinToString("   ")
-            starts[match] = (starts[match].orEmpty() + labelStarts)
+            starts[match] = (starts[match].orEmpty() + labelStarts).sorted()
             searchFrom = match + 1
             pendingChords = null
             pendingCount = 0
@@ -522,15 +523,48 @@ internal fun chordDataForLyrics(
     if (labels.size < lyricTexts.size * 0.3 && ordered.size >= 4) {
         val spread = mutableMapOf<Int, String>()
         val spreadStarts = mutableMapOf<Int, List<Float>>()
+        // Spread by the song's clock, not by line count: lines are not
+        // evenly spaced in time, and count-based spreading is what made
+        // the chords land at random against the music. The clock here is
+        // sung time, though — each gap between lines counts for at most
+        // six seconds, so a long intro or interlude does not pull a stack
+        // of chord labels onto the lines around it, where nobody is
+        // singing the chords they belong to.
+        val sungTimesMs = if (lyricTimesMs.size == lyricTexts.size &&
+            lyricTimesMs.isNotEmpty()
+        ) {
+            val effective = ArrayList<Long>(lyricTimesMs.size)
+            var accumulated = 0L
+            lyricTimesMs.forEachIndexed { index, timeMs ->
+                if (index > 0) {
+                    accumulated += (timeMs - lyricTimesMs[index - 1])
+                        .coerceIn(0L, 6_000L)
+                }
+                effective += accumulated
+            }
+            effective
+        } else {
+            emptyList()
+        }
         ordered.forEachIndexed { index, (label, labelStarts) ->
-            val target = if (ordered.size == 1) {
-                0
+            val fraction = if (ordered.size == 1) {
+                0.0
             } else {
-                (index.toDouble() * (lyricTexts.size - 1) /
-                    (ordered.size - 1)).toInt()
+                index.toDouble() / (ordered.size - 1)
+            }
+            val target = if (sungTimesMs.isNotEmpty() &&
+                sungTimesMs.last() > 0L
+            ) {
+                val wanted = fraction * sungTimesMs.last()
+                sungTimesMs.indices.minByOrNull {
+                    kotlin.math.abs(sungTimesMs[it] - wanted)
+                } ?: 0
+            } else {
+                (fraction * (lyricTexts.size - 1)).toInt()
             }
             spread[target] = listOfNotNull(spread[target], label).joinToString("   ")
-            spreadStarts[target] = spreadStarts[target].orEmpty() + labelStarts
+            spreadStarts[target] =
+                (spreadStarts[target].orEmpty() + labelStarts).sorted()
         }
         if (spread.size > labels.size) return spread to spreadStarts
     }

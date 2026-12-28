@@ -4789,6 +4789,8 @@ fun NowPlayingScreen(
                                                                         chordDataForLyrics(
                                                                             sheet,
                                                                             lyricTexts,
+                                                                            lyrics.orEmpty()
+                                                                                .map { it.timeMs },
                                                                         )
                                                                     if (labels.isEmpty()) {
                                                                         // Found a sheet but
