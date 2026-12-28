@@ -437,6 +437,45 @@ private fun getJson(url: String): JsonObject? {
  * highlight changes chord where the song does, not in equal slices. Lines
  * that cannot be matched are simply left bare.
  */
+/**
+ * Jane Mod: shift every chord in a label (e.g. "Am   F") by [semitones],
+ * for sheets written in a different key (or for a capo) than the recording.
+ * Qualities and slash basses are kept; unrecognised tokens pass through.
+ */
+internal fun transposeChordLabel(label: String, semitones: Int): String {
+    if (semitones % 12 == 0) return label
+    return label.split(Regex("\\s+")).joinToString("   ") { token ->
+        transposeChordToken(token, semitones)
+    }
+}
+
+private fun transposeChordToken(token: String, semitones: Int): String {
+    if (token.startsWith("N.C")) return token
+    val match = Regex("^([^A-G]*)([A-G])(#|b)?((?:[^/]|/(?=\\d))*)(?:/([A-G])(#|b)?)?$")
+        .matchEntire(token) ?: return token
+    val (prefix, root, accidental, quality, bass, bassAccidental) = match.destructured
+    val useFlats = accidental == "b" || bassAccidental == "b"
+    fun shifted(note: String, acc: String): String {
+        val base = mapOf(
+            "C" to 0, "D" to 2, "E" to 4, "F" to 5, "G" to 7, "A" to 9, "B" to 11,
+        ).getValue(note)
+        val offset = when (acc) {
+            "#" -> 1
+            "b" -> -1
+            else -> 0
+        }
+        val index = ((base + offset + semitones) % 12 + 12) % 12
+        val names = if (useFlats) {
+            listOf("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
+        } else {
+            listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+        }
+        return names[index]
+    }
+    val bassPart = if (bass.isEmpty()) "" else "/" + shifted(bass, bassAccidental)
+    return prefix + shifted(root, accidental) + quality + bassPart
+}
+
 internal fun chordDataForLyrics(
     sheet: GuitarChordSheet,
     lyricTexts: List<String>,

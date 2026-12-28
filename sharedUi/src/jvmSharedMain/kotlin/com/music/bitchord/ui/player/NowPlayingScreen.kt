@@ -1081,12 +1081,14 @@ fun NowPlayingScreen(
     var chordLabels by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     var chordStarts by remember { mutableStateOf<Map<Int, List<Float>>>(emptyMap()) }
     var chordModeOn by remember { mutableStateOf(false) }
+    var chordTranspose by remember { mutableStateOf(0) }
     var chordLoading by remember { mutableStateOf(false) }
     var chordMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(song.videoId) {
         chordLabels = emptyMap()
         chordStarts = emptyMap()
         chordModeOn = false
+        chordTranspose = 0
         chordLoading = false
         chordMessage = null
     }
@@ -4661,7 +4663,13 @@ fun NowPlayingScreen(
                                         looking = !lyricsUnavailable,
                                         isPlaying = isPlaying && position.advancing,
                                         active = lyricsPanelVisible,
-                                        chordLabels = chordLabels,
+                                        chordLabels = if (chordTranspose == 0) {
+                                            chordLabels
+                                        } else {
+                                            chordLabels.mapValues { (_, label) ->
+                                                transposeChordLabel(label, chordTranspose)
+                                            }
+                                        },
                                         chordStarts = chordStarts,
                                         onSeekToLine = seekToLyric,
                                         controlsOpen = lyricsControlsOpen,
@@ -4759,6 +4767,7 @@ fun NowPlayingScreen(
                                                 .clickable(enabled = !chordLoading) {
                                                     if (chordModeOn) {
                                                         chordModeOn = false
+                                                        chordTranspose = 0
                                                         chordLabels = emptyMap()
                                                         chordStarts = emptyMap()
                                                         chordMessage = null
@@ -4833,6 +4842,69 @@ fun NowPlayingScreen(
                                             ) {
                                                 Text(
                                                     text = "Diagram jari",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (chordModeOn) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Row {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(Color.Black.copy(alpha = 0.45f))
+                                                    .clickable {
+                                                        chordTranspose =
+                                                            (chordTranspose - 1).coerceAtLeast(-11)
+                                                    }
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            ) {
+                                                Text(
+                                                    text = "\u2212",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                )
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(
+                                                        Color(0xFF8B6FC7).copy(alpha = 0.85f),
+                                                    )
+                                                    .clickable { chordTranspose = 0 }
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            ) {
+                                                Text(
+                                                    text = if (chordTranspose == 0) {
+                                                        "Nada asli"
+                                                    } else if (chordTranspose > 0) {
+                                                        "Nada +$chordTranspose"
+                                                    } else {
+                                                        "Nada $chordTranspose"
+                                                    },
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                )
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(Color.Black.copy(alpha = 0.45f))
+                                                    .clickable {
+                                                        chordTranspose =
+                                                            (chordTranspose + 1).coerceAtMost(11)
+                                                    }
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            ) {
+                                                Text(
+                                                    text = "+",
                                                     style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color.White,
