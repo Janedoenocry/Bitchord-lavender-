@@ -159,9 +159,10 @@ android {
         // Without the env var (local builds) AGP's default debug key is used.
         getByName("debug") {
             val janeKeystore = System.getenv("JANE_DEBUG_KEYSTORE")
-                ?.let { java.io.File(it) }
+                ?.let { file(it) }
             if (janeKeystore != null && janeKeystore.exists()) {
                 storeFile = janeKeystore
+                storeType = "PKCS12"
                 storePassword = "android"
                 keyAlias = "androiddebugkey"
                 keyPassword = "android"
