@@ -65,13 +65,18 @@ jobs:
       # sendiri, semua APK CI ditandatangani kunci yang sama sehingga bisa
       # install menimpa APK CI sebelumnya. Tanpa secret ini pun build jalan,
       # hanya saja tiap run kuncinya baru (mungkin perlu uninstall dulu).
-      - name: Write the debug keystore (optional)
+      - name: Write Jane's debug keystore (required)
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          [ -n "$DEBUG_KEYSTORE_BASE64" ] || exit 0
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::Secret DEBUG_KEYSTORE_BASE64 kosong/tidak terbaca. Tambahkan di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+          echo "Fingerprint kunci penandatangan APK:"
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
